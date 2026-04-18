@@ -2,162 +2,101 @@
 
 use Adianti\Control\TPage;
 
-/**
- * DatagridBootstrapView
- *
- * @version    1.0
- * @package    samples
- * @subpackage tutor
- * @author     Pablo Dall'Oglio
- * @copyright  Copyright (c) 2006 Adianti Solutions Ltd. (http://www.adianti.com.br)
- * @license    https://adiantiframework.com.br/license-tutor
- */
 class PessoaForm extends TPage
 {
-    private $datagrid;
-    
-    public function __construct()
+    private $form;
+
+    function __construct()
     {
         parent::__construct();
-        
-        // creates one datagrid
-        $this->datagrid = new BootstrapDatagridWrapper(new TDataGrid);
-        $this->datagrid->enablePopover('Details', '<b>Id:</b> {id} <br> <b>nome:</b> {nome} <br> <b>endereco:</b> {endereco} <br> <b>bairro:</b> {bairro}');
-        
-        // create the datagrid columns
-        $id       = new TDataGridColumn('id',    'id',    'center', '10%');
-        $nome       = new TDataGridColumn('nome',    'nome',    'left',   '30%');
-        $endereco       = new TDataGridColumn('endereco',    'endereco',    'left',   '30%');
-        $bairro      = new TDataGridColumn('bairro',   'bairro',   'left',   '30%');
-        $telefone = new TDataGridColumn('telefone', 'telefone', 'left',   '15%');
-        $email    = new TDataGridColumn('email',   'email',   'left',   '15%');
-        
-        // add the columns to the datagrid, with actions on column titles, passing parameters
-        $this->datagrid->addColumn($id,   new TAction([$this, 'onColumnAction'], ['column' => 'id']) );
-        $this->datagrid->addColumn($nome,   new TAction([$this, 'onColumnAction'], ['column' => 'nome']) );
-        $this->datagrid->addColumn($endereco,   new TAction([$this, 'onColumnAction'], ['column' => 'endereco']) );
-        $this->datagrid->addColumn($bairro,  new TAction([$this, 'onColumnAction'], ['column' => 'bairro']) );
-        $this->datagrid->addColumn($telefone, new TAction([$this, 'onColumnAction'], ['column' => 'telefone']) ); 
-        $this->datagrid->addColumn($email, new TAction([$this, 'onColumnAction'], ['column' => 'email']) ); // 
 
-        $id->title  = 'Here is the id';
-        $nome->title  = 'Here is the nome';
-        $endereco->title  = 'Here is the endereco';
-        $bairro->title = 'Here is the bairro';
-        $telefone->title = 'Here is the telefone';
-        $email->title = 'Here is the email';
+        // 1. Cria o formulário
+        $this->form = new BootstrapFormBuilder('form_pessoa');
+        $this->form->setFormTitle('Cadastro de Pessoa');
 
+        // 2. Cria os campos (usando os nomes exatos dos atributos)
+        $id       = new TEntry('id');
+        $nome     = new TEntry('nome');
+        $endereco = new TEntry('endereco');
+        $bairro   = new TEntry('bairro');
+        $telefone = new TEntry('telefone');
+        $email    = new TEntry('email');
+        $id_cidade = new TDBCombo('id_cidade', 'sample', 'Cidade', 'id', 'nome_formatado');
         
-        // creates two datagrid actions
-        $action1 = new TDataGridAction([$this, 'onEdit'],   ['id'=>'{id}',  'nome' => '{nome}'] );
-        $action2 = new TDataGridAction([$this, 'onDelete'], ['id'=>'{id}'] );
-        
-        // custom button presentation
-        $action1->setUseButton(TRUE);
-        $action2->setUseButton(TRUE);
-        
-        // add the actions to the datagrid
-        $this->datagrid->addAction($action1, 'Edit', 'fa:edit blue');
-        $this->datagrid->addAction($action2, 'Delete', 'far:trash-alt red');
-        
-        // creates the datagrid model
-        $this->datagrid->createModel();
-        
-        $panel = new TPanelGroup(_t('Bootstrap Datagrid'));
-        $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter('footer');
-        
-        $panel = new TPanelGroup('Listagem de Pessoas');
 
-        // Crie a ação para abrir o formulário
-        $action_novo = new TAction(['Form', 'onEdit']); // Chama o método onEdit da nova classe
-        $action_novo->setParameter('register_state', 'false'); // Opcional: indica que é um novo registro
+        // 3. Configurações básicas
+        $id->setEditable(FALSE);
+        $id->setSize('100%');
+        $nome->setSize('100%');
+        $email->setSize('100%');
+        $id_cidade->setSize('100%');
+        $id_cidade->enableSearch();
 
-        // Adiciona o botão no topo do painel (header)
-        $panel->addHeaderActionLink('Novo', $action_novo, 'fa:plus green');
+        // 4. Adiciona os campos no formulário (Organizados em linhas)
+        $this->form->addFields([new TLabel('ID')], [$id]);
+        $this->form->addFields([new TLabel('Nome')], [$nome]);
+        $this->form->addFields([new TLabel('Endereço')], [$endereco], [new TLabel('Bairro')], [$bairro]);
+        $this->form->addFields([new TLabel('Telefone')], [$telefone], [new TLabel('E-mail')], [$email]);
+        $this->form->addFields( [new TLabel('Cidade')], [$id_cidade] );
 
-        $panel->add($this->datagrid)->style = 'overflow-x:auto';
-        $panel->addFooter('Registros carregados do banco sample');
+        // 5. Define as ações do formulário
+        $this->form->addAction('Salvar', new TAction([$this, 'onSave']), 'fa:save green');
+        $this->form->addAction('Limpar', new TAction([$this, 'onClear']), 'fa:eraser red');
 
-        // wrap the page content using vertical box
+        // Envelopa a página
         $vbox = new TVBox;
         $vbox->style = 'width: 100%';
-        //$vbox->add(new TXMLBreadCrumb('menu.xml', __CLASS__));
-        $vbox->add($panel);
+        $vbox->add($this->form);
 
         parent::add($vbox);
     }
-    
-    /**
-     * Load the data into the datagrid
-     */
-    function onReload()
-    {
-      
-            // Abre transação com o banco definido no Model
-            TTransaction::open('sample');
 
-            // Carrega os registros do banco (opcionalmente com filtros via TCriteria)
-            $repository = new TRepository('Pessoa');
-            $Pessoas = $repository->load(new TCriteria);
-
-            $this->datagrid->clear();
-            if ($Pessoas) {
-                foreach ($Pessoas as $Pessoa) {
-                    // Adiciona cada objeto do banco como uma linha na grid
-                    $this->datagrid->addItem($Pessoa);
-                }
-            }
-            
-            TTransaction::close();
-    }
-    
     /**
-     * Executed when the user clicks at the column title
-     */
-    public function onColumnAction($param)
-    {
-        // get the parameter and shows the message
-        $key = $param['column'];
-        new TMessage('info', "You clicked at the column <b>{$key}</b>");
-    }
-    
-    /**
-     * Executed when the user clicks at the view button
+     * Carrega os dados quando vem da Grid (Editar)
      */
     public function onEdit($param)
     {
-        TApplication::loadPage('Form', 'onEdit', $param);
+        if (isset($param['id'])) {
+            try {
+                TTransaction::open('sample');
+                $pessoa = new Pessoa($param['id']);
+                $this->form->setData($pessoa);
+                TTransaction::close();
+            } catch (Exception $e) {
+                new TMessage('error', $e->getMessage());
+            }
+        }
     }
-    
+
     /**
-     * Executed when the user clicks at the delete button
-     * STATIC Method, does't reload the page when executed
+     * Salva os dados no banco
      */
-    public static function onDelete($param)
+    public function onSave($param)
     {
-        // get the parameter and shows the message
-        TTransaction::open('sample');
-        $id = $param['id']; 
+        try {
+            TTransaction::open('sample');
 
+            $this->form->validate(); // Validação básica
 
-        $pessoa = new Pessoa($id); // Carrega a pessoa de ID tal
-        $pessoa->delete();         // Deleta o registro correspondente
+            $pessoa = new Pessoa;
+            $data = $this->form->getData();
+            $pessoa->fromArray((array) $data);
+            $pessoa->store(); // Se tiver ID faz UPDATE, se não tiver faz INSERT
 
-        TTransaction::close();
+            TTransaction::close();
 
-         TApplication::loadPage('PessoaForm', 'onReload');
-        new TMessage('info', "Registro excluído com sucesso!");
+            new TMessage('info', 'Registro salvo com sucesso!');
 
-        //new TMessage('error', "The register <b>{$id}</b> may not be deleted");
+            // Redireciona de volta para a listagem
+            TApplication::loadPage('PessoaList', 'onReload');
+        } catch (Exception $e) {
+            new TMessage('error', $e->getMessage());
+            TTransaction::rollback();
+        }
     }
-    
-    /**
-     * shows the page
-     */
-    function show()
+
+    public function onClear($param)
     {
-        $this->onReload();
-        parent::show();
+        $this->form->clear();
     }
 }

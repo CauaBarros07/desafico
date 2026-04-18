@@ -23,4 +23,10 @@ class Pessoa extends TRecord
         parent::addAttribute('id_cidade');
 
     }
+
+    public function get_cidade()
+{
+    // Isso cria o vínculo: Uma pessoa pertence a uma Cidade
+    return Cidade::find($this->id_cidade);
+}
 }
